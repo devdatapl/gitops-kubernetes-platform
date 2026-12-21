@@ -1,0 +1,63 @@
+# Promotion = a commit that changes the image digest in environments/<env>.
+# dev:  triggered by the CI of cloud-native-service-cicd, merged automatically after checks.
+# prod: triggered manually, always a pull request that needs review.
+name: promote
+
+on:
+  repository_dispatch:
+    types: [image-published]
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: "Image digest (sha256:...) to promote to prod. Empty = take the digest currently in dev."
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Resolve target and digest
+        id: target
+        env:
+          DISPATCH_DIGEST: ${{ github.event.client_payload.digest }}
+          INPUT_DIGEST: ${{ inputs.digest }}
+        run: |
+          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            env=dev; digest="$DISPATCH_DIGEST"
+          else
+            env=prod; digest="${INPUT_DIGEST:-$(yq '.image.digest' environments/dev/values.yaml)}"
+          fi
+          if ! [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "invalid digest: '$digest'" >&2; exit 1
+          fi
+          echo "env=$env" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Update values
+        env:
+          DIGEST: ${{ steps.target.outputs.digest }}
+        run: yq -i '.image.digest = strenv(DIGEST)' "environments/${{ steps.target.outputs.env }}/values.yaml"
+
+      - name: Open pull request
+        id: pr
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
+        with:
+          branch: promote/${{ steps.target.outputs.env }}
+          title: "promote shop-api to ${{ steps.target.outputs.env }}"
+          commit-message: "promote shop-api ${{ steps.target.outputs.digest }} to ${{ steps.target.outputs.env }}"
+          body: |
+            Image digest: `${{ steps.target.outputs.digest }}`
+            Signature and provenance are verified by Kyverno at admission.
+          labels: promotion, ${{ steps.target.outputs.env }}
+
+      - name: Auto-merge dev promotions
+        if: steps.target.outputs.env == 'dev' && steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge --auto --squash "${{ steps.pr.outputs.pull-request-number }}"

@@ -1,0 +1,79 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  K8S_VERSION: "1.35.0"
+  KUBECONFORM_VERSION: "v0.6.7"
+  KYVERNO_VERSION: "v1.19.2"  # matches chart 3.9.2 in argocd/apps/kyverno.yaml
+
+jobs:
+  helm:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: [dev, prod]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+
+      - name: Install kubeconform and kyverno CLI
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz
+          curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" | tar xz kyverno
+          sudo mv kubeconform kyverno /usr/local/bin/
+
+      - name: Lint chart
+        run: helm lint charts/shop-api -f environments/${{ matrix.environment }}/values.yaml --strict
+
+      - name: Render
+        run: |
+          helm template shop-api charts/shop-api \
+            --namespace shop-${{ matrix.environment }} \
+            -f environments/${{ matrix.environment }}/values.yaml \
+            > rendered.yaml
+
+      - name: Schema validation
+        run: |
+          kubeconform -strict -summary \
+            -kubernetes-version "${K8S_VERSION}" \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered.yaml
+
+      # Shift-left: the same policies that the admission controller enforces
+      # are applied to the rendered manifests, so violations fail the PR
+      # instead of failing the Argo CD sync.
+      - name: Policy check on rendered manifests
+        run: |
+          kyverno apply policies/disallow-latest-tag.yaml \
+                        policies/require-resources.yaml \
+                        policies/restricted-security-context.yaml \
+            --resource rendered.yaml
+
+  policies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Policy unit tests
+        run: |
+          curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" | tar xz kyverno
+          ./kyverno test policies/tests
+
+  argocd-manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Validate Argo CD and Gateway API manifests
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz
+          ./kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            bootstrap argocd platform policies/*.yaml
