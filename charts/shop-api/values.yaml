@@ -1,0 +1,93 @@
+# Defaults are secure and production-shaped; environments override only what differs.
+
+image:
+  repository: ghcr.io/golvoaz/cloud-native-service-cicd
+  # Promotion writes the digest. A digest is immutable, a tag is not.
+  digest: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Ignored when autoscaling.enabled=true: the HPA owns the replica count.
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Azure workload identity (see workload-identity-zero-secrets).
+workloadIdentity:
+  enabled: false
+  clientId: ""
+
+podAnnotations: {}
+
+env:
+  LOG_LEVEL: INFO
+
+otel:
+  enabled: false
+  endpoint: http://otel-collector.observability.svc:4317
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+# Gateway API instead of Ingress: ingress-nginx was retired in March 2026,
+# and HTTPRoute is portable across implementations (Envoy Gateway, Cilium, Istio).
+httpRoute:
+  enabled: false
+  hostname: shop.localtest.me
+  parentRef:
+    name: platform-gateway
+    namespace: gateway
+    sectionName: http
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  # Memory limit protects the node. No CPU limit on purpose: CFS throttling
+  # causes latency spikes long before the node is actually saturated.
+  limits:
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  gatewayNamespace: envoy-gateway-system
+  monitoringNamespace: observability
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

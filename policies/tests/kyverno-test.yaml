@@ -1,0 +1,53 @@
+# Offline policy tests: kyverno test policies/tests
+# Signature verification needs a registry and Rekor, so it is verified in the cluster instead.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: shop-policies
+policies:
+  - ../disallow-latest-tag.yaml
+  - ../require-resources.yaml
+  - ../restricted-security-context.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [good-pod, no-resources-pod]
+    result: pass
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [latest-tag-pod, untagged-pod]
+    result: fail
+  - policy: require-resources
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: require-resources
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [no-resources-pod]
+    result: fail
+  - policy: restricted-security-context
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: restricted-security-context
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [privileged-pod, latest-tag-pod]
+    result: fail
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [latest-deployment]
+    result: fail
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [other-namespace]
+    result: skip

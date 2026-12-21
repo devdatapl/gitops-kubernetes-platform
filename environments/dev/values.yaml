@@ -1,0 +1,25 @@
+# Updated automatically by .github/workflows/promote.yml (image-published event).
+image:
+  repository: ghcr.io/golvoaz/cloud-native-service-cicd
+  digest: ""
+  tag: main
+
+env:
+  LOG_LEVEL: DEBUG
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 3
+
+podDisruptionBudget:
+  minAvailable: 0
+
+otel:
+  enabled: true
+
+serviceMonitor:
+  enabled: true
+
+httpRoute:
+  enabled: true
+  hostname: shop-dev.localtest.me

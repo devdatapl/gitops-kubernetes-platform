@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: good-pod
+  namespace: shop-dev
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: ghcr.io/example/shop-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      resources:
+        requests: { cpu: 50m, memory: 96Mi }
+        limits: { memory: 256Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: latest-tag-pod
+  namespace: shop-dev
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/example/shop-api:latest
+      resources:
+        requests: { cpu: 50m, memory: 96Mi }
+        limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: untagged-pod
+  namespace: shop-dev
+spec:
+  containers:
+    - name: app
+      image: localhost:5000/shop-api
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-resources-pod
+  namespace: shop-dev
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/example/shop-api:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-pod
+  namespace: shop-dev
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: ghcr.io/example/shop-api:1.0.0
+      securityContext:
+        privileged: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: { cpu: 50m, memory: 96Mi }
+        limits: { memory: 256Mi }
+---
+# Autogen guard: a Deployment must be checked through its pod template.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: latest-deployment
+  namespace: shop-dev
+spec:
+  selector:
+    matchLabels: { app: demo }
+  template:
+    metadata:
+      labels: { app: demo }
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/example/shop-api:latest
+---
+# Out of scope: namespaces outside shop-* are not matched.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: other-namespace
+  namespace: default
+spec:
+  selector:
+    matchLabels: { app: demo }
+  template:
+    metadata:
+      labels: { app: demo }
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/example/shop-api:latest

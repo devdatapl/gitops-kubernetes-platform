@@ -1,0 +1,28 @@
+# Requests are needed for scheduling and the HPA; a memory limit protects the
+# node from a leaking container. CPU limits are intentionally not required.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-resources
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, jobs, cronjobs]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: shop-namespaces
+      # request.namespace, not object.metadata: the latter breaks under autogen for Deployments
+      expression: "request.namespace.startsWith('shop-')"
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          'cpu' in c.?resources.?requests.orValue({}) &&
+          'memory' in c.?resources.?requests.orValue({}) &&
+          'memory' in c.?resources.?limits.orValue({}))
+      message: "Each container needs cpu/memory requests and a memory limit."

@@ -1,0 +1,50 @@
+# Pod Security Admission ("restricted" label on the namespace) is the primary
+# enforcement inside the cluster. This policy repeats the essential checks so
+# CI can reject violations in rendered manifests before anything is synced;
+# PSA cannot run outside a cluster, Kyverno CLI can.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restricted-security-context
+spec:
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, jobs, cronjobs]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: shop-namespaces
+      # request.namespace, not object.metadata: the latter breaks under autogen for Deployments
+      expression: "request.namespace.startsWith('shop-')"
+  variables:
+    - name: containers
+      expression: "object.spec.containers + object.spec.?initContainers.orValue([])"
+    - name: podRunAsNonRoot
+      expression: "object.spec.?securityContext.?runAsNonRoot.orValue(false)"
+    - name: podSeccomp
+      expression: "object.spec.?securityContext.?seccompProfile.?type.orValue('')"
+  validations:
+    - expression: >-
+        variables.containers.all(c, !c.?securityContext.?privileged.orValue(false))
+      message: "Privileged containers are not allowed."
+    - expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?runAsNonRoot.orValue(variables.podRunAsNonRoot) == true)
+      message: "Containers must run as non-root (runAsNonRoot: true)."
+    - expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)
+      message: "allowPrivilegeEscalation must be false."
+    - expression: >-
+        variables.containers.all(c,
+          'ALL' in c.?securityContext.?capabilities.?drop.orValue([]))
+      message: "Containers must drop ALL capabilities."
+    - expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?seccompProfile.?type.orValue(variables.podSeccomp) in ['RuntimeDefault', 'Localhost'])
+      message: "A RuntimeDefault or Localhost seccomp profile is required."

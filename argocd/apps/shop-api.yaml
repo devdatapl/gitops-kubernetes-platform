@@ -1,0 +1,54 @@
+# One template, one Application per environment.
+# Adding an environment = one list element + one values file.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: shop-api
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+          - env: prod
+  template:
+    metadata:
+      name: "shop-api-{{ .env }}"
+      labels:
+        environment: "{{ .env }}"
+    spec:
+      project: platform
+      source:
+        repoURL: https://github.com/golvoaz/gitops-kubernetes-platform.git
+        targetRevision: main
+        path: charts/shop-api
+        helm:
+          releaseName: shop-api
+          valueFiles:
+            - "../../environments/{{ .env }}/values.yaml"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "shop-{{ .env }}"
+      # Auto-sync in both environments: the approval gate for prod is the
+      # pull request that changes environments/prod, not a click in Argo CD.
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+        managedNamespaceMetadata:
+          labels:
+            pod-security.kubernetes.io/enforce: restricted
+            pod-security.kubernetes.io/enforce-version: latest
+      ignoreDifferences:
+        # HPA owns replicas; ignore it so self-heal does not fight the autoscaler.
+        - group: apps
+          kind: Deployment
+          jsonPointers:
+            - /spec/replicas

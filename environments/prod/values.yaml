@@ -1,0 +1,29 @@
+# Promoted from dev by pull request only (see README, "Promotion").
+image:
+  repository: ghcr.io/golvoaz/cloud-native-service-cicd
+  digest: ""
+  tag: main
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 10
+
+podDisruptionBudget:
+  minAvailable: 2
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 384Mi
+
+otel:
+  enabled: true
+
+serviceMonitor:
+  enabled: true
+
+httpRoute:
+  enabled: true
+  hostname: shop.localtest.me
