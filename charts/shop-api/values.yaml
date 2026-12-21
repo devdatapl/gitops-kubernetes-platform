@@ -1,7 +1,7 @@
 # Defaults are secure and production-shaped; environments override only what differs.
 
 image:
-  repository: ghcr.io/golvoaz/cloud-native-service-cicd
+  repository: ghcr.io/devdatapl/cloud-native-service-cicd
   # Promotion writes the digest. A digest is immutable, a tag is not.
   digest: ""
   tag: ""

@@ -1,4 +1,4 @@
 # Production changes need a review from the platform owners.
-/environments/prod/  @golvoaz
-/argocd/             @golvoaz
-/policies/           @golvoaz
+/environments/prod/  @devdatapl
+/argocd/             @devdatapl
+/policies/           @devdatapl

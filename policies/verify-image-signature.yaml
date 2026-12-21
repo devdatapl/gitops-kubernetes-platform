@@ -21,7 +21,7 @@ spec:
       # request.namespace, not object.metadata: the latter breaks under autogen for Deployments
       expression: "request.namespace.startsWith('shop-')"
   matchImageReferences:
-    - glob: "ghcr.io/golvoaz/cloud-native-service-cicd*"
+    - glob: "ghcr.io/devdatapl/cloud-native-service-cicd*"
   validationConfigurations:
     mutateDigest: true   # rewrite tag -> digest at admission
     verifyDigest: true
@@ -32,7 +32,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subject: "https://github.com/golvoaz/cloud-native-service-cicd/.github/workflows/ci.yml@refs/heads/main"
+              subject: "https://github.com/devdatapl/cloud-native-service-cicd/.github/workflows/ci.yml@refs/heads/main"
         ctlog:
           url: https://rekor.sigstore.dev
   validations:

@@ -8,7 +8,7 @@ metadata:
 spec:
   project: platform
   source:
-    repoURL: https://github.com/golvoaz/gitops-kubernetes-platform.git
+    repoURL: https://github.com/devdatapl/gitops-kubernetes-platform.git
     targetRevision: main
     path: platform/gateway
   destination:

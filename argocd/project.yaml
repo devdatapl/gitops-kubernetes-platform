@@ -9,7 +9,7 @@ metadata:
 spec:
   description: Platform add-ons and the shop workload
   sourceRepos:
-    - https://github.com/golvoaz/gitops-kubernetes-platform.git
+    - https://github.com/devdatapl/gitops-kubernetes-platform.git
     - https://kyverno.github.io/kyverno
     - docker.io/envoyproxy
   destinations:

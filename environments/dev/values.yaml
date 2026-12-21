@@ -1,6 +1,6 @@
 # Updated automatically by .github/workflows/promote.yml (image-published event).
 image:
-  repository: ghcr.io/golvoaz/cloud-native-service-cicd
+  repository: ghcr.io/devdatapl/cloud-native-service-cicd
   digest: ""
   tag: main
 

@@ -1,6 +1,6 @@
 # Promoted from dev by pull request only (see README, "Promotion").
 image:
-  repository: ghcr.io/golvoaz/cloud-native-service-cicd
+  repository: ghcr.io/devdatapl/cloud-native-service-cicd
   digest: ""
   tag: main
 
