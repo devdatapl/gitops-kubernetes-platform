@@ -5,7 +5,11 @@ platform add-ons (Kyverno, Envoy Gateway), admission policies including
 **image signature verification**, and an automated promotion flow from dev to prod.
 
 Runs locally on a 3-node `kind` cluster; the same manifests target AKS from
-[`azure-terraform-platform`](../azure-terraform-platform).
+[`azure-terraform-platform`](https://github.com/devdatapl/azure-terraform-platform).
+
+![Output of the checks in gitops-kubernetes-platform](docs/images/demo.png)
+
+*Manifests and policies are tested before Argo CD sees them. From the CI log, shortened.*
 
 ## How it fits together
 
@@ -92,5 +96,5 @@ ignores `/spec/replicas`; otherwise self-heal and the HPA would keep overriding 
   separate clusters; the ApplicationSet would switch to a cluster generator.
 - Argo CD itself is installed by script, not managed by Argo CD.
 - No secret management in this repo; that is the topic of
-  [`workload-identity-zero-secrets`](../workload-identity-zero-secrets).
+  [`workload-identity-zero-secrets`](https://github.com/devdatapl/workload-identity-zero-secrets).
 - No progressive delivery yet (Argo Rollouts canary with metric analysis would be the next step).
